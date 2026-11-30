@@ -358,6 +358,28 @@ body.speaking .sound-bars i:nth-child(4) { animation: sbar 0.45s infinite ease-i
   50% { height: 12px; }
 }
 
+.btn-pause-play {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  transition: all 0.2s ease;
+}
+
+.btn-pause-play.paused {
+  border-color: var(--yellow) !important;
+  background: rgba(255, 209, 91, 0.18) !important;
+  color: var(--yellow) !important;
+  box-shadow: 0 0 12px rgba(255, 209, 91, 0.28);
+}
+
+/* 全局暂停状态：冻结页面所有 CSS 动画（流动虚线、声波条、告警震动等） */
+body.app-paused *,
+body.app-paused *::before,
+body.app-paused *::after {
+  animation-play-state: paused !important;
+}
+
 /* 2. 中央自适应画布视口（夹在顶部栏和底部栏之间，绝不重叠） */
 #viewport {
   position: relative !important;
@@ -451,6 +473,77 @@ body.speaking .sound-bars i:nth-child(4) { animation: sbar 0.45s infinite ease-i
 /* 节点可点击深潜提示 */
 .node {
   cursor: pointer;
+}
+
+/* ==================== 统一全画布与详情弹窗的流动线条样式 ==================== */
+@keyframes unifiedWireFlow {
+  from { stroke-dashoffset: 28; }
+  to { stroke-dashoffset: 0; }
+}
+
+#wires defs marker path {
+  fill: context-stroke;
+}
+
+.wire,
+.wire.security,
+.wire.audit {
+  fill: none;
+  stroke-width: 2px !important;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.36;
+  transition: stroke 0.25s ease, opacity 0.25s ease, stroke-width 0.25s ease;
+}
+
+.wire {
+  stroke: #3b6e94;
+  stroke-dasharray: none;
+}
+
+.wire.security {
+  stroke: #7eb352;
+  stroke-dasharray: none;
+}
+
+.wire.audit {
+  stroke: #c3a747;
+  stroke-dasharray: 6 6;
+}
+
+/* 展示激活时：所有类型连线（无论纯水平/纯垂直直线还是折线）统一为 3px 高亮流光虚线 + 匀速粒子 */
+.wire.active,
+.wire.active.security,
+.wire.active.audit {
+  stroke: var(--current, var(--cyan)) !important;
+  stroke-width: 3px !important;
+  opacity: 1 !important;
+  stroke-dasharray: 8 6 !important;
+  animation: unifiedWireFlow 0.85s linear infinite !important;
+  filter: drop-shadow(0 0 5px var(--current, var(--cyan))) !important;
+}
+
+.wire.active.reverse {
+  animation-direction: reverse !important;
+}
+
+.particle {
+  fill: var(--current, var(--cyan));
+  filter: drop-shadow(0 0 6px var(--current, var(--cyan))) !important;
+  pointer-events: none;
+}
+
+/* 8 大子架构详情弹窗中的流光连线也保持完全一致的流动样式 */
+.gw-arch-wires path {
+  fill: none;
+  stroke: var(--cyan) !important;
+  stroke-width: 2.6px !important;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 8 6 !important;
+  opacity: 0.92 !important;
+  animation: unifiedWireFlow 0.95s linear infinite !important;
+  filter: drop-shadow(0 0 4px rgba(34, 213, 238, 0.55)) !important;
 }
 
 /* 3. 底部剧场控制坞：左侧统一放置「父场景选择 + 子场景菜单」，右侧放置 80% 字号场景文字 */
@@ -819,6 +912,9 @@ body.speaking .sound-bars i:nth-child(4) { animation: sbar 0.45s infinite ease-i
 
   <!-- 右侧辅助控制（90% 紧凑字号，窄屏/移动端自动折为双行） -->
   <div class="top-controls">
+    <button id="btnPausePlay" class="btn-pause-play" onclick="togglePausePlay()" title="暂停/继续当前所有流光动画与语音解说 (快捷键: 空格)">
+      <span id="pausePlayIcon">⏸</span> <span id="pausePlayText">暂停播放</span>
+    </button>
     <button id="btnSpotlight" class="btn-spotlight active" onclick="toggleSpotlight()" title="开启/关闭背景聚光灯暗化效果">
       🔦 聚光灯
     </button>
@@ -830,10 +926,10 @@ body.speaking .sound-bars i:nth-child(4) { animation: sbar 0.45s infinite ease-i
       🔊 重播
     </button>
     <select id="voiceSelect" aria-label="选择AI音色" onchange="onVoiceSelectChange()" title="切换 Edge-TTS 超拟真男女播音员" style="max-width:155px;">
-      <option value="yunxi" selected>🎙️ 云希 · 科技男声 (Edge)</option>
-      <option value="xiaoxiao">👩‍💼 晓晓 · 知性女声 (Edge)</option>
-      <option value="yunjian">🎬 云健 · 沉稳男声 (Edge)</option>
-      <option value="xiaoyi">✨ 晓伊 · 活力女声 (Edge)</option>
+      <option value="yunxi" selected>🎙️ 云希 · 男声1</option>
+      <option value="xiaoxiao">👩‍💼 晓晓 · 女声1</option>
+      <option value="yunjian">🎬 云健 · 男声2</option>
+      <option value="xiaoyi">✨ 晓伊 · 女声2</option>
     </select>
     <select id="rateSelect" aria-label="选择语速" onchange="onRateChange()" title="调节语音播报语速">
       <option value="0.95">0.95x 沉稳</option>
@@ -855,7 +951,7 @@ body.speaking .sound-bars i:nth-child(4) { animation: sbar 0.45s infinite ease-i
 <main id="viewport">
   <div id="stage" class="spotlight-on">
     <div id="stage-inner">
-      <svg id="wires" viewBox="0 0 1920 1080" aria-label="业务数据流、安全控制与审计日志连接"><defs><marker id="arrow-data" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#5a9cff"/></marker><marker id="arrow-security" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#a6df61"/></marker><marker id="arrow-audit" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#ffd15b"/></marker><filter id="glow" x="-300%" y="-300%" width="700%" height="700%"><feGaussianBlur stdDeviation="4"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="lineglow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.5"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g id="paths"></g><g id="particles"></g></svg>
+      <svg id="wires" viewBox="0 0 1920 1080" aria-label="业务数据流、安全控制与审计日志连接"><defs><marker id="arrow-data" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#5a9cff"/></marker><marker id="arrow-security" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#a6df61"/></marker><marker id="arrow-audit" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#ffd15b"/></marker><filter id="glow" filterUnits="userSpaceOnUse" x="-100" y="-100" width="2120" height="1280"><feGaussianBlur stdDeviation="4"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="lineglow" filterUnits="userSpaceOnUse" x="-100" y="-100" width="2120" height="1280"><feGaussianBlur stdDeviation="1.5"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g id="paths"></g><g id="particles"></g></svg>
 <section class="node user persona" id="user" style="left:90px;top:560px;width:230px;height:160px"><div class="persona-head"><svg viewBox="0 0 80 94" fill="none" aria-hidden="true"><circle cx="40" cy="24" r="20" stroke="currentColor" stroke-width="2.5"/><path d="M10 89L13 69Q17 53 40 53Q63 53 67 69L70 89" stroke="currentColor" stroke-width="2.5"/></svg><h2>正式员工</h2></div><p class="device">Managed Device</p><p>企业受管设备</p></section>
 <section class="node user persona" id="byod" style="left:90px;top:365px;width:230px;height:175px"><div class="persona-head"><svg viewBox="0 0 80 94" fill="none" aria-hidden="true"><circle cx="40" cy="24" r="20" stroke="currentColor" stroke-width="2.5"/><path d="M10 89L13 69Q17 53 40 53Q63 53 67 69L70 89" stroke="currentColor" stroke-width="2.5"/></svg><h2>外包员工</h2></div><p class="device">BYOD</p><p>Prisma Browser<br>或任意浏览器 + RBI</p></section>
 <section class="node access control" id="sase" style="left:350px;top:425px;width:300px;height:180px"><button class="gateway-trigger node-trigger" data-open-detail="sase" aria-label="展开访问安全架构图" title="展开访问安全架构图">↗</button><h2 style="justify-content:center"><span class="number">2</span>访问安全</h2><div class="brand" style="font-size:24px;margin-bottom:10px;display:flex;align-items:center;justify-content:center;gap:8px"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0NCA0NCI+PHBhdGggZD0ibTIwLjgsMTIuMmwtNS4xLDguOCw1LjEsOWg1LjF2N2gtOWwtOS4yLTE1LjlMMTYuNyw1LjFoOS4ydjcuMmgtNS4xWm0xMC4zLDE3LjdsNS4xLTktNS4yLTguOGgtNS4xdjE3LjhoNS4yWiIgZmlsbD0iI2ZmY2IwNiIgZmlsbC1ydWxlPSJldmVub2RkIi8+PC9zdmc+" alt="SCM" style="width:32px;height:32px;object-fit:contain;flex:none"><span>SASE / NGFW</span></div><p>用户访问 Web · 安全接入<br><span id="accessPolicyStatus">网络策略与访问威胁防护</span></p></section>
@@ -914,7 +1010,7 @@ body.speaking .sound-bars i:nth-child(4) { animation: sbar 0.45s infinite ease-i
     <div class="dock-row">
       <div class="mode-switcher">
         <button class="mode-tab-btn active" id="tab-tour" onclick="switchMode('tour')">
-          <span>🎬</span> 全链路故事导览 (6道防线配音)
+          <span>🎬</span> 全链路故事导览 (6大防线)
         </button>
         <button class="mode-tab-btn" id="tab-attack" onclick="switchMode('attack')">
           <span>⚔️</span> 实战攻防演练 (6大红蓝剧本)
@@ -1096,19 +1192,21 @@ const I18N_NARRATIONS = {
 const extraTranslations = {
   "企业 AI Agent 全链路安全纵深防御架构": {"en": "Enterprise AI Agent End-to-End Security Architecture", "zh-TW": "企業 AI Agent 全鏈路安全縱深防禦架構"},
   "从终端接入到模型调用 · 让每一次 AI 交互可控、可见、可追溯": {"en": "From endpoint access to model invocation — making every AI interaction controllable, visible, and traceable", "zh-TW": "從終端接入到模型調用 · 讓每一次 AI 交互可控、可見、可追溯"},
-  "全链路故事导览 (6道防线配音)": {"en": "Story Tour (6 Defense Layers)", "zh-TW": "全鏈路故事導覽 (6道防線配音)"},
+  "全链路故事导览 (6大防线)": {"en": "Story Tour (6 Defense Layers)", "zh-TW": "全鏈路故事導覽 (6大防線)"},
   "实战攻防演练 (6大红蓝剧本)": {"en": "Live Attack Drills (6 Scenarios)", "zh-TW": "實戰攻防演練 (6大紅藍劇本)"},
   "全景架构沙盒 (点击卡片深潜)": {"en": "Architecture Sandbox (Deep Dive)", "zh-TW": "全景架構沙盒 (點擊卡片深潛)"},
   "👤 正式员工 / 受管": {"en": "👤 Employee / Managed", "zh-TW": "👤 正式員工 / 受管"},
   "💻 外包员工 / BYOD": {"en": "💻 Contractor / BYOD", "zh-TW": "💻 外包員工 / BYOD"},
+  "暂停播放": {"en": "Pause", "zh-TW": "暫停播放"},
+  "继续播放": {"en": "Resume", "zh-TW": "繼續播放"},
   "🔦 聚光灯": {"en": "🔦 Spotlight", "zh-TW": "🔦 聚光燈"},
   "语音: 开启": {"en": "Voice: ON", "zh-TW": "語音: 開啟"},
   "语音: 静音": {"en": "Voice: Muted", "zh-TW": "語音: 靜音"},
   "🔊 重播": {"en": "🔊 Replay", "zh-TW": "🔊 重播"},
-  "🎙️ 云希 · 科技男声 (Edge)": {"en": "🎙️ Yunxi · Tech Male (Edge)", "zh-TW": "🎙️ 雲希 · 科技男聲 (Edge)"},
-  "👩‍💼 晓晓 · 知性女声 (Edge)": {"en": "👩‍💼 Xiaoxiao · Warm Female (Edge)", "zh-TW": "👩‍💼 曉曉 · 知性女聲 (Edge)"},
-  "🎬 云健 · 沉稳男声 (Edge)": {"en": "🎬 Yunjian · Deep Male (Edge)", "zh-TW": "🎬 雲健 · 沉穩男聲 (Edge)"},
-  "✨ 晓伊 · 活力女声 (Edge)": {"en": "✨ Xiaoyi · Bright Female (Edge)", "zh-TW": "✨ 曉伊 · 活力女聲 (Edge)"},
+  "🎙️ 云希 · 男声1": {"en": "🎙️ Yunxi · Male 1", "zh-TW": "🎙️ 雲希 · 男聲1"},
+  "👩‍💼 晓晓 · 女声1": {"en": "👩‍💼 Xiaoxiao · Female 1", "zh-TW": "👩‍💼 曉曉 · 女聲1"},
+  "🎬 云健 · 男声2": {"en": "🎬 Yunjian · Male 2", "zh-TW": "🎬 雲健 · 男聲2"},
+  "✨ 晓伊 · 女声2": {"en": "✨ Xiaoyi · Female 2", "zh-TW": "✨ 曉伊 · 女聲2"},
   "0.95x 沉稳": {"en": "0.95x Calm", "zh-TW": "0.95x 沉穩"},
   "1.00x 标准语速": {"en": "1.00x Normal", "zh-TW": "1.00x 標準語速"},
   "1.12x 紧凑": {"en": "1.12x Brisk", "zh-TW": "1.12x 緊湊"},
@@ -1648,26 +1746,85 @@ function updateVoiceSelectorForLanguage() {
     const mapBack = { en_male: 'yunxi', en_female: 'xiaoxiao' };
     if (mapBack[selectedVoicePack]) selectedVoicePack = mapBack[selectedVoicePack];
     sel.innerHTML = `
-      <option value="yunxi">${t('🎙️ 云希 · 科技男声 (Edge)')}</option>
-      <option value="xiaoxiao">${t('👩‍💼 晓晓 · 知性女声 (Edge)')}</option>
-      <option value="yunjian">${t('🎬 云健 · 沉稳男声 (Edge)')}</option>
-      <option value="xiaoyi">${t('✨ 晓伊 · 活力女声 (Edge)')}</option>
+      <option value="yunxi">${t('🎙️ 云希 · 男声1')}</option>
+      <option value="xiaoxiao">${t('👩‍💼 晓晓 · 女声1')}</option>
+      <option value="yunjian">${t('🎬 云健 · 男声2')}</option>
+      <option value="xiaoyi">${t('✨ 晓伊 · 女声2')}</option>
     `;
     sel.value = ['yunxi','xiaoxiao','yunjian','xiaoyi'].includes(selectedVoicePack) ? selectedVoicePack : 'yunxi';
     selectedVoicePack = sel.value;
   }
 }
 
+let appPaused = false;
+let audioWasPausedByToggle = false;
+let autoAdvanceTimer = null;
+let pendingAutoAdvanceFn = null;
+
+function setAppPaused(paused, skipResumeAudio = false) {
+  appPaused = Boolean(paused);
+  document.body.classList.toggle('app-paused', appPaused);
+  const btn = $('btnPausePlay');
+  if (btn) btn.classList.toggle('paused', appPaused);
+  if ($('pausePlayIcon')) $('pausePlayIcon').textContent = appPaused ? '▶' : '⏸';
+  if ($('pausePlayText')) $('pausePlayText').textContent = appPaused ? t('继续播放') : t('暂停播放');
+
+  if (appPaused) {
+    if (autoAdvanceTimer) {
+      clearTimeout(autoAdvanceTimer);
+      autoAdvanceTimer = null;
+    }
+    try {
+      if (!htmlAudioPlayer.paused && !htmlAudioPlayer.ended) {
+        htmlAudioPlayer.pause();
+        audioWasPausedByToggle = true;
+      }
+    } catch (e) {}
+  } else {
+    if (!skipResumeAudio && audioWasPausedByToggle && voiceEnabled && htmlAudioPlayer.src) {
+      audioWasPausedByToggle = false;
+      const p = htmlAudioPlayer.play();
+      if (p !== undefined) p.catch(() => {});
+    } else if (!skipResumeAudio && pendingAutoAdvanceFn) {
+      const fn = pendingAutoAdvanceFn;
+      pendingAutoAdvanceFn = null;
+      fn();
+    }
+  }
+}
+
+function togglePausePlay() {
+  setAppPaused(!appPaused);
+}
+
 function speakText(rawText, onEndCallback, clipKey) {
+  if (appPaused) setAppPaused(false, true);
+  audioWasPausedByToggle = false;
+  pendingAutoAdvanceFn = null;
+  if (autoAdvanceTimer) {
+    clearTimeout(autoAdvanceTimer);
+    autoAdvanceTimer = null;
+  }
   stopCurrentSpeech();
   const myToken = speechToken;
   if (clipKey) currentAudioClipKey = clipKey;
   const localizedText = clipKey ? getLocalizedNarration(clipKey, rawText) : rawText;
   renderTeleprompterChars(localizedText);
 
+  const safeDone = () => {
+    if (myToken !== speechToken) return;
+    if (appPaused) {
+      pendingAutoAdvanceFn = onEndCallback || null;
+      return;
+    }
+    if (onEndCallback) onEndCallback();
+  };
+
   if (!voiceEnabled || !localizedText) {
     markAllTeleprompterSpoken();
-    if (onEndCallback) setTimeout(onEndCallback, 4500);
+    if (onEndCallback) {
+      autoAdvanceTimer = setTimeout(safeDone, 4500);
+    }
     return;
   }
 
@@ -1677,7 +1834,9 @@ function speakText(rawText, onEndCallback, clipKey) {
   const b64Audio = currentAudioClipKey ? pack[currentAudioClipKey] : null;
   if (!b64Audio) {
     markAllTeleprompterSpoken();
-    if (onEndCallback) setTimeout(onEndCallback, 4500);
+    if (onEndCallback) {
+      autoAdvanceTimer = setTimeout(safeDone, 4500);
+    }
     return;
   }
 
@@ -1701,14 +1860,14 @@ function speakText(rawText, onEndCallback, clipKey) {
     if (myToken !== speechToken) return;
     document.body.classList.remove('speaking');
     markAllTeleprompterSpoken();
-    if (onEndCallback) onEndCallback();
+    safeDone();
   };
 
   htmlAudioPlayer.onerror = () => {
     if (myToken !== speechToken) return;
     document.body.classList.remove('speaking');
     markAllTeleprompterSpoken();
-    if (onEndCallback) onEndCallback();
+    safeDone();
   };
 
   const playPromise = htmlAudioPlayer.play();
@@ -1720,6 +1879,7 @@ function speakText(rawText, onEndCallback, clipKey) {
 }
 
 function replayCurrentVoice() {
+  if (appPaused) setAppPaused(false, true);
   if (!voiceEnabled) {
     voiceEnabled = true;
     $('btnVoice').classList.remove('muted');
@@ -1762,7 +1922,7 @@ function resetSpecialScenes() {
   document.querySelectorAll('.edge-label').forEach(n => n.hidden = false);
 
   Object.entries(edges).forEach(([id, path]) => {
-    path.classList.remove('active');
+    path.classList.remove('active', 'reverse');
     if (id.startsWith('aes-') || ['cd-s','s-g','g-mcp','log-mcp','id-mcp-g','pb-s','s-enterprise'].includes(id)) {
       path.style.display = 'none';
     } else {
@@ -1791,6 +1951,29 @@ function resetSpecialScenes() {
   $('routeDetail').textContent = t('统一模型入口 · 多模型路由');
   $('gw').querySelectorAll('.chip').forEach(c => c.classList.remove('capability-active'));
   document.querySelectorAll('#publicai [data-service]').forEach(el => el.classList.remove('service-active'));
+}
+
+// 统一创建流光连线与匀速发光粒子（业务流、安全控制流、审计日志流全部保持一致视觉规格）
+function renderActiveFlows(flowList) {
+  $('particles').replaceChildren();
+  motions = [];
+  for (const [rawId, reverse = false] of (flowList || [])) {
+    const path = edges[rawId];
+    if (!path) continue;
+    path.style.display = '';
+    path.classList.add('active');
+    path.classList.toggle('reverse', Boolean(reverse));
+    const len = path.getTotalLength();
+    const count = len < 140 ? 1 : (len < 420 ? 2 : 3);
+    for (let j = 0; j < count; j++) {
+      const dot = document.createElementNS(NS, 'circle');
+      dot.setAttribute('r', '3.4');
+      dot.setAttribute('class', 'particle');
+      $('particles').append(dot);
+      motions.push({ path, dot, reverse: Boolean(reverse), offset: j / count, length: len });
+    }
+  }
+  positionParticles(0);
 }
 
 // 渲染一个指定步骤状态到原版画布上
@@ -1840,7 +2023,7 @@ function applyStepState(stepData, stepIdx, totalSteps, clipKey) {
   if (stepData.browserDemo) {
     $('browserPreview').hidden = false;
     $('browserWatermarks').hidden = false;
-    $('browserWatermarks').querySelectorAll('span').forEach(el => el.textContent = ($('persona').value === 'byod' ? t('外包员工') : t('正式员工')) + t(' · 企业受保护页面'));
+    $('browserWatermarks').querySelectorAll('span').forEach(el => el.textContent = t('外包员工') + t(' · 企业受保护页面'));
     $('browserPreviewPolicy').textContent = t(stepData.browserState || '浏览器安全会话已启用');
     $('browserPreviewPolicy').style.color = stepData.color === 'red' ? colors.red : '';
     if (stepData.browserStep >= 9) {
@@ -1892,23 +2075,8 @@ function applyStepState(stepData, stepIdx, totalSteps, clipKey) {
   if (stepData.redScan) $('redteam').querySelector('p').textContent = t(stepData.redScan);
   if (stepData.supplyScan) $('supplychain').querySelector('p').textContent = t(stepData.supplyScan);
 
-  // 创建流光连线与发光粒子
-  $('particles').replaceChildren();
-  motions = [];
-  for (const [rawId, reverse = false] of (stepData.flows || [])) {
-    const path = edges[rawId];
-    if (!path) continue;
-    path.style.display = '';
-    path.classList.add('active');
-    for (let j = 0; j < 3; j++) {
-      const dot = document.createElementNS(NS, 'circle');
-      dot.setAttribute('r', j === 0 ? '4.2' : '2.8');
-      dot.setAttribute('class', 'particle');
-      $('particles').append(dot);
-      motions.push({ path, dot, reverse, offset: j / 3, length: path.getTotalLength() });
-    }
-  }
-  positionParticles(0);
+  // 创建统一流光连线与发光粒子
+  renderActiveFlows(stepData.flows || []);
 
   // 更新底部中央提词器与进度条
   const tpBox = $('teleprompterBox');
@@ -1922,7 +2090,16 @@ function applyStepState(stepData, stepIdx, totalSteps, clipKey) {
   // 触发内嵌预合成音频解说，等语音播完后自动推进下一步
   speakText(stepData.text, () => {
     if (playing && currentMode === 'tour' && !detailOpen) {
-      setTimeout(() => {
+      autoAdvanceTimer = setTimeout(() => {
+        if (appPaused) {
+          pendingAutoAdvanceFn = () => {
+            if (playing && currentMode === 'tour') {
+              if (tourIdx < tourSteps.length - 1) goTourStep(tourIdx + 1);
+              else stopAutoPlay();
+            }
+          };
+          return;
+        }
         if (playing && currentMode === 'tour') {
           if (tourIdx < tourSteps.length - 1) {
             goTourStep(tourIdx + 1);
@@ -1936,8 +2113,9 @@ function applyStepState(stepData, stepIdx, totalSteps, clipKey) {
 }
 
 function positionParticles(t) {
+  const speedPxPerMs = 0.28; // 所有类型线条统一恒定物理流速
   for (const m of motions) {
-    const travelTime = m.path.classList.contains('audit') ? Math.max(1500, m.length / 0.1) : 1500;
+    const travelTime = Math.max(950, m.length / speedPxPerMs);
     let f = ((t / travelTime + m.offset) % 1);
     if (m.reverse) f = 1 - f;
     const p = m.path.getPointAtLength(f * m.length);
@@ -1950,7 +2128,7 @@ function animateLoop(now) {
   if (!lastTime) lastTime = now;
   const delta = Math.min(now - lastTime, 100);
   lastTime = now;
-  if (!detailOpen) {
+  if (!detailOpen && !appPaused) {
     stepElapsed += delta;
     positionParticles(stepElapsed);
   }
@@ -1974,6 +2152,7 @@ function applyLanguage(preference, persist = false) {
   $('languageAuto').textContent = language === 'en' ? '🌐 Browser Default' : (language === 'zh-TW' ? '🌐 跟隨瀏覽器' : '🌐 跟随浏览器');
   $('voiceBtnText').textContent = voiceEnabled ? t('语音: 开启') : t('语音: 静音');
   $('playText').textContent = playing ? t('暂停巡航') : t('自动巡航讲解');
+  if ($('pausePlayText')) $('pausePlayText').textContent = appPaused ? t('继续播放') : t('暂停播放');
 
   // 根据当前语言自动切换对应的原生播音员下拉选项（英文2个：Guy/Aria；中文4个：云希/晓晓/云健/晓伊）
   updateVoiceSelectorForLanguage();
@@ -2022,13 +2201,12 @@ function switchMode(mode) {
     selectAttack(0);
   } else if (mode === 'explore') {
     resetSpecialScenes();
+    stepElapsed = 0;
+    $('stage').style.setProperty('--current', colors.cyan);
     $('stage').classList.remove('spotlight-on');
     $('btnSpotlight').classList.remove('active');
     spotlightEnabled = false;
-    [['u-s'],['b-s'],['s-w'],['w-g'],['air-g'],['g-l'],['g-k'],['g-a']].forEach(([id]) => {
-      const p = edges[id];
-      if (p) p.classList.add('active');
-    });
+    renderActiveFlows([['u-s'],['b-s'],['s-w'],['w-g'],['air-g'],['g-l'],['g-k'],['g-a']]);
     $('teleprompterBox').classList.remove('alert-mode');
     $('tpTitle').textContent = t('🔍 全景架构沙盒模式 · 点击任意卡片展开内部架构');
     $('tpCount').textContent = 'SANDBOX';
@@ -2065,7 +2243,10 @@ function toggleAutoPlay() {
   $('playIcon').textContent = playing ? 'Ⅱ' : '▶';
   $('playText').textContent = playing ? t('暂停巡航') : t('自动巡航讲解');
   if (playing) {
-    goTourStep(tourIdx);
+    if (appPaused) setAppPaused(false);
+    else goTourStep(tourIdx);
+  } else {
+    setAppPaused(true);
   }
 }
 
@@ -2090,14 +2271,6 @@ function stepAttackSub(dir) {
   const sc = attackScenarios[attackIdx];
   attackSubIdx = (attackSubIdx + dir + sc.steps.length) % sc.steps.length;
   applyStepState(sc.steps[attackSubIdx], attackSubIdx, sc.steps.length, `atk_${attackIdx}_${attackSubIdx}`);
-}
-
-function onPersonaChange() {
-  if (currentMode === 'tour') goTourStep(tourIdx);
-  else if (currentMode === 'attack') {
-    const sc = attackScenarios[attackIdx];
-    applyStepState(sc.steps[attackSubIdx], attackSubIdx, sc.steps.length, `atk_${attackIdx}_${attackSubIdx}`);
-  }
 }
 
 function toggleSpotlight() {
@@ -2196,14 +2369,16 @@ window.addEventListener('languagechange', () => {
   if (languagePreference === 'auto') applyLanguage('auto');
 });
 document.addEventListener('keydown', (e) => {
+  if (e.code === 'Space') {
+    e.preventDefault();
+    togglePausePlay();
+    return;
+  }
   if (detailOpen) {
     if (e.key === 'Escape') closeDetail();
     return;
   }
-  if (e.code === 'Space') {
-    e.preventDefault();
-    if (currentMode === 'tour') toggleAutoPlay();
-  } else if (e.key === 'ArrowRight') {
+  if (e.key === 'ArrowRight') {
     stepMove(1);
   } else if (e.key === 'ArrowLeft') {
     stepMove(-1);
