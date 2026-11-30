@@ -819,10 +819,6 @@ body.speaking .sound-bars i:nth-child(4) { animation: sbar 0.45s infinite ease-i
 
   <!-- 右侧辅助控制（90% 紧凑字号，窄屏/移动端自动折为双行） -->
   <div class="top-controls">
-    <select id="persona" aria-label="演示用户类型" onchange="onPersonaChange()">
-      <option value="managed">👤 正式员工 / 受管</option>
-      <option value="byod">💻 外包员工 / BYOD</option>
-    </select>
     <button id="btnSpotlight" class="btn-spotlight active" onclick="toggleSpotlight()" title="开启/关闭背景聚光灯暗化效果">
       🔦 聚光灯
     </button>
@@ -1863,11 +1859,8 @@ function applyStepState(stepData, stepIdx, totalSteps, clipKey) {
   }
 
   // 高亮激活节点与阻断节点
-  const personaVal = $('persona').value;
   (stepData.nodes || []).forEach(nid => {
-    let targetId = nid;
-    if (nid === 'user' && personaVal === 'byod' && !stepData.browserDemo) targetId = 'byod';
-    const el = $(targetId);
+    const el = $(nid);
     if (el) el.classList.add('active');
   });
 
@@ -1903,8 +1896,7 @@ function applyStepState(stepData, stepIdx, totalSteps, clipKey) {
   $('particles').replaceChildren();
   motions = [];
   for (const [rawId, reverse = false] of (stepData.flows || [])) {
-    const routedId = (!stepData.browserDemo && personaVal === 'byod' && rawId === 'u-s') ? 'b-s' : rawId;
-    const path = edges[routedId];
+    const path = edges[rawId];
     if (!path) continue;
     path.style.display = '';
     path.classList.add('active');
